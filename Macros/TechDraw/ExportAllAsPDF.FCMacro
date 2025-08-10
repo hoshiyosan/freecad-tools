@@ -1,0 +1,46 @@
+import TechDrawGui
+import os
+import subprocess
+import shutil
+
+BASE_NAME = App.ActiveDocument.FileName.rsplit(".", maxsplit=1)[0]
+BUILD_DIR = BASE_NAME + ".pdf.build"
+
+def list_and_order_pages():
+	pages = [obj for obj in App.ActiveDocument.Objects if obj.TypeId == "TechDraw::DrawPage"]
+	pages.sort(key=lambda page: int(page.Label.split(".", maxsplit=1)[0]))
+	if not pages:
+		raise Exception("No TechDraw pages found in this document.")
+	return pages
+
+def build_pdf_pages(pages):
+	os.makedirs(BUILD_DIR, exist_ok=True)
+
+	temporary_pdfs = []
+	for page in pages:
+		filename = os.path.join(BUILD_DIR, f"{page.Label}.pdf")
+		temporary_pdfs.append(filename)
+		TechDrawGui.exportPageAsPdf(page, filename)
+		print(f"  ✓ Exported {page.Label} -> {filename}")
+	
+	return temporary_pdfs
+
+def merge_pdf_pages(temporary_pdfs):
+	subprocess.run([
+	    "gs",
+	    "-dBATCH",
+	    "-dNOPAUSE",
+	    "-q",
+	    "-sDEVICE=pdfwrite",
+	    "-sOutputFile=%s.pdf" % BASE_NAME,
+	    *temporary_pdfs
+	])
+	shutil.rmtree(BUILD_DIR)
+
+def main():
+	pages = list_and_order_pages()
+	temporary_pdfs = build_pdf_pages(pages)
+	merge_pdf_pages(temporary_pdfs)
+
+if __name__ == "__main__":
+	main()
